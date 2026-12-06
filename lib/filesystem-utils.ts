@@ -1,4 +1,4 @@
-import type { Folder, FileSystemItem } from './aurora-types';
+import type { Folder, File, FileSystemItem } from './aurora-types';
 
 export const findFolderByPath = (root: Folder, path: string[]): Folder | null => {
   if (!path || path.length === 0) {
@@ -10,22 +10,35 @@ export const findFolderByPath = (root: Folder, path: string[]): Folder | null =>
     if (!current) return null;
 
     const nextNode: FileSystemItem | undefined = current.children.find(
-        item => item.name.toLowerCase() === part.toLowerCase() && item.type === 'folder'
+      item => item.name.toLowerCase() === part.toLowerCase() && item.type === 'folder'
     );
 
     if (nextNode && nextNode.type === 'folder') {
-        current = nextNode;
+      current = nextNode;
     } else {
-        return null;
+      return null;
     }
   }
   return current;
 };
 
-export const findFileByPath = (root: Folder, path: string[]) => {
-    // Simplified version
-    const fileName = path.pop();
-    if (!fileName) return null;
-    const folder = findFolderByPath(root, path);
-    return folder?.children.find(item => item.name.toLowerCase() === fileName.toLowerCase() && item.type === 'file');
-}
+/**
+ * Finds a file by its path segments, e.g. ['Users', 'User', 'Documents', 'welcome.txt'].
+ *
+ * The input array is NOT mutated. The previous implementation called
+ * `path.pop()` on the caller's array, which silently corrupted the caller's
+ * path and forced every caller to pass a defensive copy.
+ */
+export const findFileByPath = (root: Folder, path: string[]): File | null => {
+  if (!path || path.length === 0) return null;
+
+  const fileName = path[path.length - 1];
+  const folder = findFolderByPath(root, path.slice(0, -1));
+  if (!folder) return null;
+
+  const match = folder.children.find(
+    item => item.type === 'file' && item.name.toLowerCase() === fileName.toLowerCase()
+  );
+
+  return match && match.type === 'file' ? match : null;
+};
