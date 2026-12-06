@@ -1,10 +1,14 @@
+import tailwindcssAnimate from 'tailwindcss-animate';
+
 /** @type {import('tailwindcss').Config} */
 const config = {
   darkMode: ["class"],
   content: [
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
-    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './context/**/*.{js,ts,jsx,tsx,mdx}',
+    './hooks/**/*.{js,ts,jsx,tsx,mdx}',
+    './lib/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   prefix: "",
   theme: {
@@ -17,9 +21,12 @@ const config = {
     },
     extend: {
       fontFamily: {
-        headline: ['"Space Grotesk"', 'sans-serif'],
-        body: ['"Inter"', 'sans-serif'],
-        code: ['"Source Code Pro"', 'monospace'],
+        // The CSS variables are set by next/font in pages/_app.tsx.
+        // The plain family names are fallbacks for portalled elements
+        // (Radix Select/Popover) that render outside the variable scope.
+        headline: ['var(--font-space-grotesk)', '"Space Grotesk"', 'sans-serif'],
+        body: ['var(--font-inter)', '"Inter"', 'sans-serif'],
+        code: ['var(--font-source-code-pro)', '"Source Code Pro"', 'monospace'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -98,10 +105,12 @@ const config = {
         "fade-in": "fade-in 0.5s ease-out forwards",
         "glow": "glow 2.5s ease-in-out infinite",
         "checkmark-in": "checkmark-in 0.5s ease-out forwards",
+        // Used by the BIOS fan metric; was referenced but never defined.
+        "spin-slow": "spin 3s linear infinite",
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 };
 
 export default config;
