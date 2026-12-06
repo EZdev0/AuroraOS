@@ -14,9 +14,8 @@ export default function NotepadApp({ data }: { data?: { filePath?: string } }) {
     }
 
     // Resolve the file from the in-memory file system and load its content.
-    // findFileByPath mutates the array it receives, so pass a fresh copy.
     const pathParts = data.filePath.replace(/^\//, '').split('/').filter(Boolean);
-    const file = findFileByPath(fileSystem, [...pathParts]);
+    const file = findFileByPath(fileSystem, pathParts);
 
     if (file && file.type === 'file') {
       setContent(file.content);

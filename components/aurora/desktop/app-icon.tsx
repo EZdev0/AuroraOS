@@ -2,9 +2,14 @@
 import type { FileSystemItem } from '@/lib/aurora-types';
 import { useAurora } from '@/context/aurora-context';
 import { Folder, FileText, LucideIcon } from 'lucide-react';
+import { useRef } from 'react';
 
 export default function AppIcon({ item }: { item: FileSystemItem }) {
   const { openWindow, appRegistry, userSettings } = useAurora();
+
+  // Remembers which kind of pointer started the current interaction
+  // ('mouse', 'touch' or 'pen'), so click and double-click can react differently.
+  const lastPointerType = useRef<string>('mouse');
 
   // The desktop lives under the *configured* username, not a hardcoded
   // "User". With a custom account name the old literal path pointed to a
@@ -20,6 +25,22 @@ export default function AppIcon({ item }: { item: FileSystemItem }) {
       // Default handler for plain files: open them in Notepad.
       openWindow('notepad', { filePath: `${desktopPath}/${item.name}` });
     }
+  };
+
+  const isTouchLike = () =>
+    lastPointerType.current === 'touch' || lastPointerType.current === 'pen';
+
+  // Touch and pen have no practical double-click, so a single tap opens the
+  // icon. The open happens on `click` (not on pointerup/touchend) so that no
+  // follow-up click is delivered to the window that has just been opened.
+  const handleClick = () => {
+    if (isTouchLike()) handleOpen();
+  };
+
+  // A mouse keeps the familiar double-click, so a single stray click does not
+  // open anything. Double-taps are ignored here because the taps already opened it.
+  const handleDoubleClick = () => {
+    if (!isTouchLike()) handleOpen();
   };
 
   const getIcon = () => {
@@ -45,7 +66,9 @@ export default function AppIcon({ item }: { item: FileSystemItem }) {
   return (
     <div
       className="flex flex-col items-center justify-center gap-2 w-24 h-24 p-2 rounded-lg hover:bg-primary/20 cursor-pointer transition-colors select-none text-center"
-      onDoubleClick={handleOpen}
+      onPointerDown={(e) => { lastPointerType.current = e.pointerType; }}
+      onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
       onKeyDown={(e) => e.key === 'Enter' && handleOpen()}
       role="button"
       tabIndex={0}

@@ -3,12 +3,16 @@
 # - Pull requests: build + verify only (acts as the build test, nothing is deployed).
 # - Push to main / manual run: build, verify and deploy.
 #
-# Pages is enabled automatically by `actions/configure-pages` (enablement: true),
-# so no manual "Settings -> Pages" step is required. If that call is ever
-# rejected because of repository permissions, enable Pages once by hand:
+# ONE-TIME SETUP (required, cannot be automated with the default token):
 #   Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 #
-# Live URL: https://ezdev0.github.io/AuroraOS/
+# Until that is done, the "Configure Pages" step fails with
+#   "Get Pages site failed ... Not Found"
+# and nothing is published. The `enablement` input of actions/configure-pages
+# cannot be used here: it requires a token other than GITHUB_TOKEN (a personal
+# access token or a GitHub App token), see the action's action.yml.
+#
+# Live URL once deployed: https://ezdev0.github.io/AuroraOS/
 name: Deploy to GitHub Pages
 
 on:
@@ -48,14 +52,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Configure Pages
-        if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-        with:
-          # Create/enable the Pages site (source: GitHub Actions) if missing.
-          # Root cause of the first failed run: "Get Pages site failed ... Not Found".
-          enablement: true
-
       - name: Build static site
         run: npm run build
 
@@ -68,6 +64,12 @@ jobs:
           ls out/_next/static/css/*.css >/dev/null 2>&1 || { echo '::error::no compiled CSS found (Tailwind/PostCSS)'; exit 1; }
           grep -q -- '--background' out/_next/static/css/*.css || { echo '::error::theme CSS variables missing from compiled CSS'; exit 1; }
           echo "Export OK: $(find out -type f | wc -l) files"
+
+      # Runs after the build so a code problem is reported as a code problem,
+      # and a missing Pages setup is reported as exactly that.
+      - name: Configure Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'

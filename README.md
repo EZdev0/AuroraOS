@@ -12,14 +12,13 @@ deleting critical files) to trigger a simulated crash and a recovery flow.
 
 ## Live demo
 
-When GitHub Pages is enabled for this repository, the simulation is published at:
+Once GitHub Pages is enabled for this repository (a one-time manual step, see
+[Deploying to GitHub Pages](#deploying-to-github-pages)), the simulation is
+published at:
 
 ```
 https://ezdev0.github.io/AuroraOS/
 ```
-
-See [Deploying to GitHub Pages](#deploying-to-github-pages) for the one-time
-setup.
 
 ## Features
 
@@ -27,6 +26,8 @@ setup.
 - First-run setup: language selection and account creation.
 - Login screen with an optional password.
 - Desktop environment with draggable, focusable and maximizable windows.
+- Desktop icons open with a double-click (mouse), a single tap (touch / pen)
+  or the Enter key.
 - Built-in apps: File Explorer, Terminal, Settings, Notepad and more.
 - A simulated BIOS utility with boot priority and developer options.
 - Crash and recovery simulation (BSOD, repair and cloud-repair screens).
@@ -43,7 +44,8 @@ setup.
 
 ## Getting started
 
-Prerequisites: [Node.js](https://nodejs.org/) 20 or newer and npm.
+Prerequisites: [Node.js](https://nodejs.org/) 20 or newer and npm (CI builds on
+Node.js 22).
 
 ```bash
 # 1. Install dependencies
@@ -101,16 +103,32 @@ This repository ships with a GitHub Actions workflow
 (`.github/workflows/deploy.yml`) that builds the static export and deploys it to
 GitHub Pages.
 
-One-time setup:
+### One-time setup (required)
+
+GitHub Pages has to be switched on once by a repository admin. The workflow
+cannot do this by itself: the `enablement` option of `actions/configure-pages`
+only works with a personal access token or a GitHub App token, not with the
+default `GITHUB_TOKEN`.
 
 1. Go to **Settings → Pages**.
 2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Push to `main` (or run the workflow manually from the **Actions** tab).
+3. Open the **Actions** tab, select **Deploy to GitHub Pages** and click
+   **Run workflow** (or push a new commit to `main`).
 
-The workflow builds the site with `NEXT_PUBLIC_BASE_PATH=/AuroraOS` so all
-assets resolve under the project sub-path, uploads the `./out` folder and
-deploys it. When it finishes, the site is live at
-`https://ezdev0.github.io/AuroraOS/`.
+Until step 2 is done, the workflow fails in the **Configure Pages** step with
+`Get Pages site failed ... Not Found` and nothing is published.
+
+### What the workflow does
+
+- **Pull requests:** build and verify only. This is the build test; nothing is
+  deployed.
+- **Push to `main` / manual run:** build, verify, upload `./out` and deploy.
+
+The build runs with `NEXT_PUBLIC_BASE_PATH=/AuroraOS` so all assets resolve
+under the project sub-path. The verify step checks that `index.html`,
+`.nojekyll` and `_next/` exist, that asset URLs start with `/AuroraOS/_next/`
+and that the compiled Tailwind CSS contains the theme variables. When the
+deploy job finishes, the site is live at `https://ezdev0.github.io/AuroraOS/`.
 
 ### Why the extra configuration?
 
@@ -122,6 +140,10 @@ deploys it. When it finishes, the site is live at
   `/AuroraOS` instead of the domain root.
 - `public/.nojekyll` stops GitHub Pages from running Jekyll, which would
   otherwise ignore the `_next` folder.
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 
