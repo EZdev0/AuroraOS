@@ -1,0 +1,2 @@
+# Tell GitHub Pages not to run Jekyll, so folders starting with an underscore
+# (such as Next.js "_next") are served correctly.

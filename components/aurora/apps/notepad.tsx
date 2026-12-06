@@ -1,23 +1,27 @@
 'use client';
 import { useAurora } from '@/context/aurora-context';
 import { useState, useEffect } from 'react';
-import { findFileByPath } from '@/lib/filesystem-utils'; // Assuming this function will be created
+import { findFileByPath } from '@/lib/filesystem-utils';
 
 export default function NotepadApp({ data }: { data?: { filePath?: string } }) {
   const { fileSystem } = useAurora();
   const [content, setContent] = useState('');
 
   useEffect(() => {
-    if (data?.filePath) {
-      // This is a simplified lookup. A real implementation would be more robust.
-      const pathParts = data.filePath.replace(/^\//, '').split('/');
-      const fileName = pathParts.pop();
-      // const folder = findFolderByPath(fileSystem, pathParts);
-      // const file = folder?.children.find(f => f.name === fileName && f.type === 'file');
-      // if (file && file.type === 'file') {
-      //   setContent(file.content);
-      // }
-      setContent(`Content of ${data.filePath} would be here.`);
+    if (!data?.filePath) {
+      setContent('');
+      return;
+    }
+
+    // Resolve the file from the in-memory file system and load its content.
+    // findFileByPath mutates the array it receives, so pass a fresh copy.
+    const pathParts = data.filePath.replace(/^\//, '').split('/').filter(Boolean);
+    const file = findFileByPath(fileSystem, [...pathParts]);
+
+    if (file && file.type === 'file') {
+      setContent(file.content);
+    } else {
+      setContent(`File not found: ${data.filePath}`);
     }
   }, [data, fileSystem]);
 
