@@ -13,35 +13,37 @@ const steps = [
   "Finalizing system integrity matrix...",
 ];
 
+const TICK_MS = 120;
+const STEP_SIZE = 2;
+const FINISH_DELAY_MS = 2000;
+
 export default function InstallScreen() {
   const { setOsState } = useAurora();
   const [progress, setProgress] = useState(0);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [completedSteps, setCompletedSteps] = useState<number[]>([]);
 
+  // Progress ticker. Runs exactly once; the previous version re-created the
+  // interval on every step change and performed side effects (setState,
+  // setTimeout) inside a state updater, which React may call twice.
   useEffect(() => {
     const timer = setInterval(() => {
-      setProgress(prev => {
-        const newProgress = prev + 2;
-        if (newProgress >= 100) {
-          clearInterval(timer);
-          setCompletedSteps(s => [...s, steps.length -1]);
-          setTimeout(() => setOsState('setup_welcome'), 2000);
-          return 100;
-        }
-
-        const stepProgress = Math.floor(newProgress / (100 / steps.length));
-        if (stepProgress > currentStep) {
-            setCompletedSteps(s => [...s, currentStep]);
-            setCurrentStep(stepProgress);
-        }
-
-        return newProgress;
-      });
-    }, 120);
-
+      setProgress(prev => Math.min(prev + STEP_SIZE, 100));
+    }, TICK_MS);
     return () => clearInterval(timer);
-  }, [setOsState, currentStep]);
+  }, []);
+
+  // Hand over to setup once the install reached 100 %.
+  useEffect(() => {
+    if (progress < 100) return;
+    const done = setTimeout(() => setOsState('setup_welcome'), FINISH_DELAY_MS);
+    return () => clearTimeout(done);
+  }, [progress, setOsState]);
+
+  // Derived state instead of duplicated state: always consistent with progress.
+  const isDone = progress >= 100;
+  const currentStep = isDone
+    ? steps.length - 1
+    : Math.min(Math.floor(progress / (100 / steps.length)), steps.length - 1);
+  const isCompleted = (index: number) => isDone || index < currentStep;
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center p-8 bg-black relative overflow-hidden">
@@ -50,37 +52,37 @@ export default function InstallScreen() {
 
       <div className="relative z-20 w-full max-w-3xl text-center">
         <h1 className="font-headline text-5xl md:text-6xl text-primary mb-2" style={{ textShadow: '0 0 15px hsl(var(--primary))' }}>
-            Installing AuroraOS
+          Installing AuroraOS
         </h1>
         <p className="text-muted-foreground text-base md:text-lg mb-8 md:mb-12 animate-[fade-in_1s_ease-out]">
-            Your reality is being upgraded. Please remain calm.
+          Your reality is being upgraded. Please remain calm.
         </p>
 
         <div className="space-y-3 text-left mb-8 md:mb-12 backdrop-blur-sm bg-black/20 border border-primary/20 p-4 md:p-6 rounded-lg shadow-xl shadow-primary/10">
-            {steps.map((step, index) => (
-                <div
-                    key={step}
-                    className={`flex items-center gap-4 transition-all duration-500 ease-out ${index <= currentStep ? 'opacity-100' : 'opacity-40'}`}
-                    style={{ transform: index <= currentStep ? 'translateX(0)' : 'translateX(-20px)' }}
-                >
-                    <div className="w-6 h-6 flex items-center justify-center flex-shrink-0">
-                     {completedSteps.includes(index) && <ShieldCheck className="text-green-400 animate-[fade-in_0.5s_ease-out]" />}
-                     {index === currentStep && !completedSteps.includes(index) && <Loader className="text-primary animate-spin" />}
-                     {index > currentStep && <div className="w-3 h-3 rounded-full bg-primary/30"></div>}
-                    </div>
-                    <span className={`transition-colors duration-500 text-sm md:text-base ${completedSteps.includes(index) ? 'text-green-400' : index === currentStep ? 'text-primary' : 'text-muted-foreground'}`}>{step}</span>
-                </div>
-            ))}
+          {steps.map((step, index) => (
+            <div
+              key={step}
+              className={`flex items-center gap-4 transition-all duration-500 ease-out ${index <= currentStep ? 'opacity-100' : 'opacity-40'}`}
+              style={{ transform: index <= currentStep ? 'translateX(0)' : 'translateX(-20px)' }}
+            >
+              <div className="w-6 h-6 flex items-center justify-center flex-shrink-0">
+                {isCompleted(index) && <ShieldCheck className="text-green-400 animate-[fade-in_0.5s_ease-out]" />}
+                {index === currentStep && !isCompleted(index) && <Loader className="text-primary animate-spin" />}
+                {index > currentStep && <div className="w-3 h-3 rounded-full bg-primary/30"></div>}
+              </div>
+              <span className={`transition-colors duration-500 text-sm md:text-base ${isCompleted(index) ? 'text-green-400' : index === currentStep ? 'text-primary' : 'text-muted-foreground'}`}>{step}</span>
+            </div>
+          ))}
         </div>
 
         <div className="w-full bg-primary/10 border-2 border-primary/20 rounded-full h-8 p-1 relative overflow-hidden">
-            <div
-                className="bg-primary h-full rounded-full transition-all duration-300 ease-linear shadow-[0_0_15px_hsl(var(--primary)),inset_0_0_5px_hsl(var(--primary-foreground)/0.5)]"
-                style={{ width: `${progress}%`}}
-            ></div>
-            <div className="absolute inset-0 flex items-center justify-center text-primary-foreground font-bold text-sm mix-blend-lighten">
-                {Math.min(progress, 100)}% COMPLETE
-            </div>
+          <div
+            className="bg-primary h-full rounded-full transition-all duration-300 ease-linear shadow-[0_0_15px_hsl(var(--primary)),inset_0_0_5px_hsl(var(--primary-foreground)/0.5)]"
+            style={{ width: `${progress}%` }}
+          ></div>
+          <div className="absolute inset-0 flex items-center justify-center text-primary-foreground font-bold text-sm mix-blend-lighten">
+            {progress}% COMPLETE
+          </div>
         </div>
       </div>
     </div>

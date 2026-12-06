@@ -1,58 +1,82 @@
 # Builds the AuroraOS static export and deploys it to GitHub Pages.
 #
-# One-time setup in the repository:
+# - Pull requests: build + verify only (acts as the build test, nothing is deployed).
+# - Push to main / manual run: build, verify and deploy.
+#
+# Pages is enabled automatically by `actions/configure-pages` (enablement: true),
+# so no manual "Settings -> Pages" step is required. If that call is ever
+# rejected because of repository permissions, enable Pages once by hand:
 #   Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 #
-# After that, every push to main publishes https://ezdev0.github.io/AuroraOS/.
+# Live URL: https://ezdev0.github.io/AuroraOS/
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
-# Permissions required by the official Pages deployment actions.
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment; do not cancel an in-progress run.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Serve the app from the /AuroraOS sub-path on GitHub Pages.
+  NEXT_PUBLIC_BASE_PATH: /AuroraOS
+  NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
       - name: Configure Pages
+        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
+        with:
+          # Create/enable the Pages site (source: GitHub Actions) if missing.
+          # Root cause of the first failed run: "Get Pages site failed ... Not Found".
+          enablement: true
 
       - name: Build static site
         run: npm run build
-        env:
-          # Serve the app from the /AuroraOS sub-path on GitHub Pages.
-          NEXT_PUBLIC_BASE_PATH: /AuroraOS
+
+      - name: Verify export output
+        run: |
+          test -f out/index.html || { echo '::error::out/index.html missing'; exit 1; }
+          test -f out/.nojekyll || { echo '::error::out/.nojekyll missing'; exit 1; }
+          test -d out/_next || { echo '::error::out/_next missing'; exit 1; }
+          grep -q '/AuroraOS/_next/' out/index.html || { echo '::error::basePath /AuroraOS not applied to asset URLs'; exit 1; }
+          ls out/_next/static/css/*.css >/dev/null 2>&1 || { echo '::error::no compiled CSS found (Tailwind/PostCSS)'; exit 1; }
+          grep -q -- '--background' out/_next/static/css/*.css || { echo '::error::theme CSS variables missing from compiled CSS'; exit 1; }
+          echo "Export OK: $(find out -type f | wc -l) files"
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ./out
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

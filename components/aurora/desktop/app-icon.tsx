@@ -1,20 +1,24 @@
 'use client';
 import type { FileSystemItem } from '@/lib/aurora-types';
 import { useAurora } from '@/context/aurora-context';
-import { getAppRegistry } from '@/lib/app-registry';
 import { Folder, FileText, LucideIcon } from 'lucide-react';
 
 export default function AppIcon({ item }: { item: FileSystemItem }) {
-  const { openWindow, appRegistry } = useAurora();
+  const { openWindow, appRegistry, userSettings } = useAurora();
+
+  // The desktop lives under the *configured* username, not a hardcoded
+  // "User". With a custom account name the old literal path pointed to a
+  // folder that does not exist, so Explorer and Notepad opened on nothing.
+  const desktopPath = `/Users/${userSettings.username}/Desktop`;
 
   const handleOpen = () => {
     if (item.type === 'shortcut') {
       openWindow(item.targetAppId);
     } else if (item.type === 'folder') {
-      openWindow('explorer', { path: `/Users/User/Desktop/${item.name}` });
+      openWindow('explorer', { path: `${desktopPath}/${item.name}` });
     } else {
-      // You could open a default app based on file extension here
-      openWindow('notepad', { filePath: `/Users/User/Desktop/${item.name}` });
+      // Default handler for plain files: open them in Notepad.
+      openWindow('notepad', { filePath: `${desktopPath}/${item.name}` });
     }
   };
 
@@ -32,24 +36,23 @@ export default function AppIcon({ item }: { item: FileSystemItem }) {
 
   const getName = () => {
     if (item.type === 'shortcut') {
-        const app = appRegistry.find(a => a.id === item.targetAppId);
-        return app?.name.en || item.name;
+      const app = appRegistry.find(a => a.id === item.targetAppId);
+      return app?.name[userSettings.language] || app?.name.en || item.name;
     }
     return item.name;
-  }
+  };
 
   return (
     <div
-      className="flex flex-col items-center justify-center text-center w-24 h-24 p-2 rounded-md hover:bg-white/10 transition-colors"
+      className="flex flex-col items-center justify-center gap-2 w-24 h-24 p-2 rounded-lg hover:bg-primary/20 cursor-pointer transition-colors select-none text-center"
       onDoubleClick={handleOpen}
-      onTouchEnd={handleOpen} // Basic mobile support
+      onKeyDown={(e) => e.key === 'Enter' && handleOpen()}
+      role="button"
+      tabIndex={0}
+      aria-label={getName()}
     >
-      <div className="mb-1 text-primary">
-        {getIcon()}
-      </div>
-      <p className="text-xs text-white break-words">
-        {getName()}
-      </p>
+      {getIcon()}
+      <span className="text-xs text-foreground break-words w-full">{getName()}</span>
     </div>
   );
 }

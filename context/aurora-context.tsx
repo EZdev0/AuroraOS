@@ -1,7 +1,5 @@
 'use client';
 
-'use client';
-
 import type { AuroraContextType, OSState, Theme, Folder, UserSettings, WindowInstance, FileSystemItem, Shortcut, BiosSettings, DeveloperSettings, AppConfig, CustomAppManifest, File as FileType } from '@/lib/aurora-types';
 import { initialFileSystem } from '@/lib/filesystem';
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
@@ -13,6 +11,10 @@ import * as LucideIcons from 'lucide-react';
 const AuroraContext = createContext<AuroraContextType | null>(null);
 
 const TASKBAR_HEIGHT = 56; // height of the taskbar in pixels
+
+// Monotonic suffix so two windows opened in the same millisecond never share an id.
+let windowIdCounter = 0;
+const nextWindowId = () => `win-${Date.now()}-${++windowIdCounter}`;
 
 const defaultBiosSettings: BiosSettings = {
   bootPriority: 'ssd',
@@ -173,7 +175,7 @@ export function AuroraProvider({ children }: { children: React.ReactNode }) {
             const unknownApp = appRegistry.find(a => a.id === unknownAppId)!;
             const maxZIndex = Math.max(...prevWindows.map(w => w.zIndex), 0);
             const newWindow: WindowInstance = {
-                id: `win-${Date.now()}`,
+                id: nextWindowId(),
                 appId: unknownAppId,
                 zIndex: maxZIndex + 1,
                 isMinimized: false,
@@ -199,7 +201,7 @@ export function AuroraProvider({ children }: { children: React.ReactNode }) {
         }
 
         const isMobile = window.innerWidth < 768;
-        const newWindowId = `win-${Date.now()}`;
+        const newWindowId = nextWindowId();
         const cascadeOffset = (prevWindows.length % 10) * 20;
         let size = app.defaultSize;
         let position = { x: 50 + cascadeOffset, y: 50 + cascadeOffset };
@@ -262,7 +264,8 @@ export function AuroraProvider({ children }: { children: React.ReactNode }) {
                 isMinimized: false,
                 restoreSize: w.size,
                 position: {x: 0, y: 0},
-                size: { width: window.innerWidth, height: window.innerHeight }
+                // Leave room for the taskbar so the window does not slide under it.
+                size: { width: window.innerWidth, height: window.innerHeight - TASKBAR_HEIGHT }
             };
         }
       }
