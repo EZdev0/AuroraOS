@@ -1,46 +1,51 @@
 'use client';
-import type { AppProps } from 'next/app';
-import { Inter, Space_Grotesk, Source_Code_Pro } from "next/font/google";
-import "./globals.css";
-import { AuroraProvider, useAurora } from "@/context/aurora-context";
-import { Toaster } from "@/components/ui/toaster";
-import { ToastProvider } from "@/hooks/use-toast.tsx";
-import { useEffect } from 'react';
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk" });
-const sourceCodePro = Source_Code_Pro({ subsets: ["latin"], variable: "--font-source-code-pro" });
+import type { AppProps } from 'next/app';
+import Head from 'next/head';
+import { Inter, Space_Grotesk, Source_Code_Pro } from 'next/font/google';
+import { useEffect } from 'react';
+import './globals.css';
+import { AuroraProvider, useAurora } from '@/context/aurora-context';
+import { Toaster } from '@/components/ui/toaster';
+import { ToastProvider } from '@/hooks/use-toast';
+
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' });
+const sourceCodePro = Source_Code_Pro({ subsets: ['latin'], variable: '--font-source-code-pro' });
 
 function FullscreenEffect() {
   const { userSettings } = useAurora();
+
   useEffect(() => {
     const requestFullscreen = () => {
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(err => {
-          console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-        });
+      if (document.fullscreenElement || !document.documentElement.requestFullscreen) {
+        return;
       }
+
+      document.documentElement.requestFullscreen().catch(() => {
+        // Browsers can reject fullscreen when it is not triggered by a user gesture.
+      });
     };
 
-    let timeoutId: NodeJS.Timeout;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     if (userSettings.autoFullscreen) {
-       timeoutId = setTimeout(requestFullscreen, userSettings.fullscreenTimeout * 1000);
+      timeoutId = setTimeout(requestFullscreen, userSettings.fullscreenTimeout * 1000);
     }
 
     const earlyFullscreen = () => {
       if (userSettings.autoFullscreen) {
-        clearTimeout(timeoutId);
+        if (timeoutId) clearTimeout(timeoutId);
         requestFullscreen();
       }
       window.removeEventListener('click', earlyFullscreen);
       window.removeEventListener('touchend', earlyFullscreen);
-    }
+    };
 
     window.addEventListener('click', earlyFullscreen);
     window.addEventListener('touchend', earlyFullscreen);
 
     return () => {
-      clearTimeout(timeoutId);
+      if (timeoutId) clearTimeout(timeoutId);
       window.removeEventListener('click', earlyFullscreen);
       window.removeEventListener('touchend', earlyFullscreen);
     };
@@ -51,15 +56,25 @@ function FullscreenEffect() {
 
 function MyApp({ Component, pageProps }: AppProps) {
   return (
-    <main className={`${inter.variable} ${spaceGrotesk.variable} ${sourceCodePro.variable} font-body`}>
-      <ToastProvider>
-        <AuroraProvider>
-          <FullscreenEffect />
-          <Component {...pageProps} />
-          <Toaster />
-        </AuroraProvider>
-      </ToastProvider>
-    </main>
+    <>
+      <Head>
+        <title>AuroraOS</title>
+        <meta
+          name="description"
+          content="An experimental operating-system simulation built with Next.js and React."
+        />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+      <main className={`${inter.variable} ${spaceGrotesk.variable} ${sourceCodePro.variable} font-body`}>
+        <ToastProvider>
+          <AuroraProvider>
+            <FullscreenEffect />
+            <Component {...pageProps} />
+            <Toaster />
+          </AuroraProvider>
+        </ToastProvider>
+      </main>
+    </>
   );
 }
 
