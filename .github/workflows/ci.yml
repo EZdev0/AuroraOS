@@ -1,0 +1,47 @@
+# Quality gate for pull requests: type checking, linting and a production build.
+# This workflow does not deploy anything.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      # Reported, but not blocking yet: see docs/AUDIT.md item B-4.
+      - name: Type check
+        continue-on-error: true
+        run: npm run typecheck
+
+      - name: Lint
+        continue-on-error: true
+        run: npm run lint
+
+      # Blocking: the static export must always succeed.
+      - name: Build static export
+        env:
+          NEXT_PUBLIC_BASE_PATH: /AuroraOS
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build
+
+      - name: Verify export output
+        run: test -f out/index.html

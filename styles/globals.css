@@ -1,4 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;700&family=Source+Code+Pro:wght@400;600&display=swap');
+/*
+ * Fonts are self-hosted by next/font (see pages/_app.tsx).
+ * The previous render-blocking @import from fonts.googleapis.com was removed:
+ * it downloaded the same three families a second time and sent visitor IPs
+ * to Google on every page load.
+ */
 
 @tailwind base;
 @tailwind components;
@@ -72,7 +77,34 @@
   * {
     @apply border-border;
   }
+  html,
+  body,
+  #__next {
+    height: 100%;
+  }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/*
+ * Referenced by components/aurora/aurora-os.tsx when systemLoad > 50,
+ * but never defined before. Subtle jitter driven by --system-load.
+ */
+@layer utilities {
+  .system-instability {
+    animation: aurora-instability 0.35s steps(2, end) infinite;
+  }
+}
+
+@keyframes aurora-instability {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(calc(var(--system-load, 0) * 0.02px), calc(var(--system-load, 0) * -0.02px)); }
+  100% { transform: translate(0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .system-instability {
+    animation: none;
   }
 }
