@@ -2,6 +2,7 @@
 import type { FileSystemItem } from '@/lib/aurora-types';
 import { useAurora } from '@/context/aurora-context';
 import { Folder, FileText, LucideIcon } from 'lucide-react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 
 export default function AppIcon({ item }: { item: FileSystemItem }) {
   const { openWindow, appRegistry, userSettings } = useAurora();
@@ -19,6 +20,15 @@ export default function AppIcon({ item }: { item: FileSystemItem }) {
     } else {
       // Default handler for plain files: open them in Notepad.
       openWindow('notepad', { filePath: `${desktopPath}/${item.name}` });
+    }
+  };
+
+  // Touch and pen have no "double click", so a single tap must open the
+  // icon. A mouse keeps the familiar double-click so a single stray click
+  // does not open things by accident. onDoubleClick covers the mouse case.
+  const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      handleOpen();
     }
   };
 
@@ -46,6 +56,7 @@ export default function AppIcon({ item }: { item: FileSystemItem }) {
     <div
       className="flex flex-col items-center justify-center gap-2 w-24 h-24 p-2 rounded-lg hover:bg-primary/20 cursor-pointer transition-colors select-none text-center"
       onDoubleClick={handleOpen}
+      onPointerUp={handlePointerUp}
       onKeyDown={(e) => e.key === 'Enter' && handleOpen()}
       role="button"
       tabIndex={0}
