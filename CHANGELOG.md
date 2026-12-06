@@ -6,9 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
-- **GitHub Pages deployment never published.** The first `Deploy to GitHub Pages` run failed with
-  `Get Pages site failed ... Not Found` because Pages was not enabled. `configure-pages` now runs
-  with `enablement: true`, which creates the Pages site with source "GitHub Actions" automatically.
+- **Desktop icons could not be opened on touch devices.** The `onTouchEnd` handler was dropped
+  in the 0.1.2 refactor, leaving only double-click and Enter. Icons now open with a single tap
+  on touch / pen and keep double-click for the mouse. The tap opens on `click` rather than on
+  `touchend`, so no follow-up click reaches the window that has just been opened.
+- **Pages workflow: removed `enablement: true`.** The 0.1.2 entry claimed this would enable
+  GitHub Pages automatically. That was wrong: `actions/configure-pages` documents that
+  `enablement` requires a token other than `GITHUB_TOKEN`, and the deploy run on `main` after
+  0.1.2 failed again. Pages has to be enabled once by hand
+  (Settings -> Pages -> Source: "GitHub Actions").
+
+### Changed
+- The **Configure Pages** step now runs after build and verification, so a code problem and a
+  missing Pages setup are reported as two clearly different failures.
+- README: the deployment section describes the required one-time manual Pages step, what the
+  workflow does on pull requests versus `main`, and the tap / double-click behaviour.
+- Notepad: removed an outdated comment and a needless array copy (`findFileByPath` no longer
+  mutates its input since 0.1.2).
+
+## [0.1.2] - 2026-12-06 (PR #7)
+
+### Fixed
 - **`findFileByPath` mutated its input** (`path.pop()` on the caller's array). It now uses
   `slice`, returns a typed `File | null`, and no longer needs defensive copies at call sites.
 - **Install screen:** the progress interval was torn down and recreated on every step, and side
@@ -34,6 +52,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the export: `index.html`, `.nojekyll`, `_next/`, the `/AuroraOS` base path in asset URLs and
   compiled Tailwind CSS.
 
+### Known regressions introduced by this release
+- Touch support for desktop icons was removed by accident (fixed in Unreleased).
+- `configure-pages` was set to `enablement: true`, which does not work with `GITHUB_TOKEN`
+  (corrected in Unreleased). The GitHub Pages deployment therefore still did not publish.
+
 ## [0.1.1] - 2026-12-06 (PR #5)
 
 ### Added
@@ -52,9 +75,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Explorer resolves `.` and `..`, keeps sidebar and address bar.
 
 ## Known issues
+- **GitHub Pages is not live yet.** It needs the one-time manual setup described in the README.
 - `next@14.1.0` has published security advisories (issue #3). The static export has no server,
   so server-side advisories (middleware, Server Actions, image optimizer) do not apply to the
   Pages deployment, but the dev server is still affected. Upgrade planned in a separate PR.
 - 38 outdated dependencies (issue #4).
 - `firebase`, `date-fns` and `recharts` are declared but not imported anywhere.
 - `build_prompt.md` (~500 KB) and `target_tech_spec.pdf` (~2.8 MB) are committed to the repo root.
+- Window title bars always show the English app name, and windows can only be dragged with a
+  mouse (no touch dragging).
