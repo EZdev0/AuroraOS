@@ -1,28 +1,36 @@
 'use client';
 import { useAurora } from '@/context/aurora-context';
-import { useEffect, useState } from 'react';
-import { Cloud, Server, Download, PackageCheck, CheckCircle2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Cloud, Server, CheckCircle2 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 
-const Packet = ({ id, onComplete }: { id: number, onComplete: (id: number) => void }) => {
+type RepairStatus = 'CONNECTING' | 'DOWNLOADING' | 'INSTALLING' | 'FINALIZING';
+
+const PACKET_TRAVEL_MS = 1500;
+
+const Packet = ({ id, onComplete }: { id: number; onComplete: (id: number) => void }) => {
   useEffect(() => {
-    const timer = setTimeout(() => onComplete(id), 1500); // travel time
+    const timer = setTimeout(() => onComplete(id), PACKET_TRAVEL_MS);
     return () => clearTimeout(timer);
   }, [id, onComplete]);
 
   return (
-      <div className="absolute top-1/2 left-[25%] -translate-y-1/2 w-3 h-3 bg-primary/80 rounded-sm animate-packet-fly" />
+    <div className="absolute top-1/2 left-[25%] -translate-y-1/2 w-3 h-3 bg-primary/80 rounded-sm animate-packet-fly" />
   );
 };
 
 export default function CloudRepairScreen() {
-  const { userSettings, reboot, setFileSystem, setUserSettings } = useAurora();
-  const [status, setStatus] = useState<'CONNECTING' | 'DOWNLOADING' | 'INSTALLING' | 'FINALIZING'>('CONNECTING');
+  const { userSettings, reboot, setUserSettings } = useAurora();
+  const [status, setStatus] = useState<RepairStatus>('CONNECTING');
   const [packets, setPackets] = useState<number[]>([]);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [installProgress, setInstallProgress] = useState(0);
-  let packetCounter = 0;
+
+  // A counter declared in the render body resets on every render, so two
+  // packets could end up with the same React key and the wrong element was
+  // removed when a packet finished. A ref survives re-renders.
+  const packetCounter = useRef(0);
 
   const T = userSettings.language === 'de' ? {
       title: "Cloud-Reparatur",
@@ -41,7 +49,7 @@ export default function CloudRepairScreen() {
   };
 
   const getStatusText = () => {
-      switch(status) {
+      switch (status) {
           case 'CONNECTING': return T.statusConnecting;
           case 'DOWNLOADING': return T.statusDownloading;
           case 'INSTALLING': return T.statusInstalling;
@@ -51,49 +59,55 @@ export default function CloudRepairScreen() {
   };
 
   useEffect(() => {
-    const intervals: NodeJS.Timeout[] = [];
-    const timeouts: NodeJS.Timeout[] = [];
+    // Named handles instead of array indexes: an index shift once left an
+    // interval running forever (see the update screen fix in 0.1.2).
+    let packetInterval: ReturnType<typeof setInterval> | undefined;
+    let downloadInterval: ReturnType<typeof setInterval> | undefined;
+    let installInterval: ReturnType<typeof setInterval> | undefined;
+    const timeouts: ReturnType<typeof setTimeout>[] = [];
 
     timeouts.push(setTimeout(() => {
         setStatus('DOWNLOADING');
-        intervals.push(setInterval(() => setPackets(p => [...p, packetCounter++]), 200));
-        intervals.push(setInterval(() => setDownloadProgress(p => Math.min(p + 4, 100)), 250));
+        packetInterval = setInterval(() => {
+            packetCounter.current += 1;
+            const id = packetCounter.current;
+            setPackets(p => [...p, id]);
+        }, 200);
+        downloadInterval = setInterval(() => setDownloadProgress(p => Math.min(p + 4, 100)), 250);
     }, 2000));
 
     timeouts.push(setTimeout(() => {
-        clearInterval(intervals[0]);
-        clearInterval(intervals[1]);
+        clearInterval(packetInterval);
+        clearInterval(downloadInterval);
         setDownloadProgress(100);
         setStatus('INSTALLING');
-        intervals.push(setInterval(() => setInstallProgress(p => Math.min(p + 5, 100)), 200));
+        installInterval = setInterval(() => setInstallProgress(p => Math.min(p + 5, 100)), 200);
     }, 8000));
 
     timeouts.push(setTimeout(() => {
-        clearInterval(intervals[2]);
+        clearInterval(installInterval);
         setInstallProgress(100);
         setStatus('FINALIZING');
     }, 12000));
 
     timeouts.push(setTimeout(() => {
         setUserSettings(s => ({ ...s, crashedFiles: [] }));
-        // In a real scenario, you'd fetch and apply the correct filesystem.
-        // For simulation, we just reset it.
-        // setFileSystem(initialFileSystem);
         reboot();
     }, 14000));
 
-
     return () => {
-        intervals.forEach(clearInterval);
+        clearInterval(packetInterval);
+        clearInterval(downloadInterval);
+        clearInterval(installInterval);
         timeouts.forEach(clearTimeout);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reboot, setFileSystem, setUserSettings]);
+  }, [reboot, setUserSettings]);
 
-
-  const handlePacketComplete = (id: number) => {
+  // Stable identity: an inline callback would restart every packet timer on
+  // each render, so packets would never be removed.
+  const handlePacketComplete = useCallback((id: number) => {
       setPackets(p => p.filter(pId => pId !== id));
-  };
+  }, []);
 
   return (
       <div className="flex h-full w-full flex-col items-center justify-center p-8 bg-background relative overflow-hidden">
@@ -112,7 +126,7 @@ export default function CloudRepairScreen() {
                   </div>
                   <div className="flex flex-col items-center gap-2 w-24">
                       <Server className={cn("w-16 h-16 transition-colors", status === 'FINALIZING' ? 'text-green-500' : 'text-primary')} />
-                      <span className="font-semibold">{userSettings.username}'s PC</span>
+                      <span className="font-semibold">{userSettings.username}&apos;s PC</span>
                   </div>
               </div>
 
