@@ -1,10 +1,9 @@
-'use client';
 import type { AppProps } from 'next/app';
 import { Inter, Space_Grotesk, Source_Code_Pro } from "next/font/google";
 import "./globals.css";
 import { AuroraProvider, useAurora } from "@/context/aurora-context";
 import { Toaster } from "@/components/ui/toaster";
-import { ToastProvider } from "@/hooks/use-toast.tsx";
+import { ToastProvider } from "@/hooks/use-toast";
 import { useEffect } from 'react';
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -22,25 +21,32 @@ function FullscreenEffect() {
       }
     };
 
-    let timeoutId: NodeJS.Timeout;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     if (userSettings.autoFullscreen) {
-       timeoutId = setTimeout(requestFullscreen, userSettings.fullscreenTimeout * 1000);
+      timeoutId = setTimeout(requestFullscreen, userSettings.fullscreenTimeout * 1000);
     }
+
+    const clearFullscreenTimeout = () => {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
+    };
 
     const earlyFullscreen = () => {
       if (userSettings.autoFullscreen) {
-        clearTimeout(timeoutId);
+        clearFullscreenTimeout();
         requestFullscreen();
       }
       window.removeEventListener('click', earlyFullscreen);
       window.removeEventListener('touchend', earlyFullscreen);
-    }
+    };
 
     window.addEventListener('click', earlyFullscreen);
     window.addEventListener('touchend', earlyFullscreen);
 
     return () => {
-      clearTimeout(timeoutId);
+      clearFullscreenTimeout();
       window.removeEventListener('click', earlyFullscreen);
       window.removeEventListener('touchend', earlyFullscreen);
     };

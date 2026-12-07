@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **The BIOS fan icon did not spin.** `animate-spin-slow` is now backed by a
+  three-second linear animation in the Tailwind theme.
+- **High simulated system load had no visual effect.** The existing
+  `system-instability` state now applies a subtle screen shake, with an opt-out
+  for people who prefer reduced motion.
+- **Fonts were downloaded twice and could fall back after removing the CSS
+  import.** The Tailwind font families now use the CSS variables created by
+  `next/font`, and the duplicate Google Fonts stylesheet import is gone.
+- **The ESM Tailwind config used CommonJS `require`.** `tailwindcss-animate` is
+  now loaded with an ESM import. Tailwind also scans `context`, `hooks` and
+  `lib`, so utilities used outside pages and components are retained.
+- **The custom App used a Node-only timeout type and an extension-qualified
+  TypeScript import.** Its timer now uses `ReturnType<typeof setTimeout>`, the
+  toast hook import is extensionless, and the unnecessary App Router
+  `'use client'` directive was removed from the Pages Router entry point.
 - **Windows could only be dragged with a mouse.** The title bar used
   `mousedown` / `mousemove` / `mouseup`, so windows could not be moved on touch
   or pen devices. Dragging now uses pointer events with `setPointerCapture`, so
