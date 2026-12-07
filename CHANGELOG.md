@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Windows could only be dragged with a mouse.** The title bar used
+  `mousedown` / `mousemove` / `mouseup`, so windows could not be moved on touch
+  or pen devices. Dragging now uses pointer events with `setPointerCapture`, so
+  it works for mouse, touch and pen, and the gesture stays bound to the header
+  even when the pointer moves off it. `onLostPointerCapture` / `pointercancel`
+  clean the gesture up, so an interrupted drag can no longer leave a window
+  stuck to the pointer. `touch-none` on the header stops the page from
+  scrolling during a drag, and a press on the minimize / maximize / close
+  buttons no longer starts a drag.
+- **Window title bars always showed the English app name.** They now use
+  `app.name[language]` with the English name as the fallback, matching the
+  labels already used on the desktop icons.
 - **Desktop icons could not be opened on touch devices.** The `onTouchEnd` handler was dropped
   in the 0.1.2 refactor, leaving only double-click and Enter. Icons now open with a single tap
   on touch / pen and keep double-click for the mouse. The tap opens on `click` rather than on
@@ -75,12 +87,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Explorer resolves `.` and `..`, keeps sidebar and address bar.
 
 ## Known issues
-- **GitHub Pages is not live yet.** It needs the one-time manual setup described in the README.
 - `next@14.1.0` has published security advisories (issue #3). The static export has no server,
   so server-side advisories (middleware, Server Actions, image optimizer) do not apply to the
   Pages deployment, but the dev server is still affected. Upgrade planned in a separate PR.
 - 38 outdated dependencies (issue #4).
 - `firebase`, `date-fns` and `recharts` are declared but not imported anywhere.
 - `build_prompt.md` (~500 KB) and `target_tech_spec.pdf` (~2.8 MB) are committed to the repo root.
-- Window title bars always show the English app name, and windows can only be dragged with a
-  mouse (no touch dragging).

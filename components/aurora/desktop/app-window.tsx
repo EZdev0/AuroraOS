@@ -1,40 +1,67 @@
 'use client';
 
 import { useAurora } from "@/context/aurora-context";
-import { AppConfig, WindowInstance } from "@/lib/aurora-types";
+import { WindowInstance } from "@/lib/aurora-types";
 import { X, Minimize, Maximize, LucideIcon } from "lucide-react";
 import React, { useRef } from "react";
 
 type AppWindowProps = WindowInstance;
 
 export default function AppWindow(props: AppWindowProps) {
-  const { closeWindow, minimizeWindow, maximizeWindow, focusWindow, moveWindow, resizeWindow, appRegistry } = useAurora();
+  const {
+    closeWindow,
+    minimizeWindow,
+    maximizeWindow,
+    focusWindow,
+    moveWindow,
+    appRegistry,
+    userSettings,
+  } = useAurora();
   const app = appRegistry.find(a => a.id === props.appId);
 
   const headerRef = useRef<HTMLDivElement>(null);
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (props.isMaximized) return;
+  // Offset between the pointer and the window origin, captured on pointer down.
+  // `null` means no drag is currently in progress.
+  const dragOffset = useRef<{ x: number; y: number } | null>(null);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Only the primary button / primary touch point starts a drag.
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+
+    // The window controls live inside the header; pressing them must not drag.
+    if ((e.target as HTMLElement).closest('button')) return;
+
     focusWindow(props.id);
 
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const startLeft = props.position.x;
-    const startTop = props.position.y;
+    if (props.isMaximized) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const newX = startLeft + e.clientX - startX;
-      const newY = startTop + e.clientY - startY;
-      moveWindow(props.id, { x: newX, y: newY });
+    dragOffset.current = {
+      x: e.clientX - props.position.x,
+      y: e.clientY - props.position.y,
     };
 
-    const handleMouseUp = () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
+    // Keep receiving pointer events even if the pointer leaves the header.
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const offset = dragOffset.current;
+    if (!offset) return;
+
+    // moveWindow clamps the position so the window stays reachable.
+    moveWindow(props.id, {
+      x: e.clientX - offset.x,
+      y: e.clientY - offset.y,
+    });
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragOffset.current) return;
+    dragOffset.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
   };
 
   if (!app) {
@@ -43,6 +70,7 @@ export default function AppWindow(props: AppWindowProps) {
 
   const Icon = app.icon as LucideIcon;
   const AppComponent = app.component;
+  const title = app.name[userSettings.language] || app.name.en;
 
   return (
     <div
@@ -55,22 +83,26 @@ export default function AppWindow(props: AppWindowProps) {
         zIndex: props.zIndex,
         transition: props.isMaximized ? 'top 0.2s ease-out, left 0.2s ease-out, width 0.2s ease-out, height 0.2s ease-out' : 'none',
       }}
-      onClick={() => focusWindow(props.id)}
+      onPointerDown={() => focusWindow(props.id)}
     >
       {/* Header */}
       <div
         ref={headerRef}
-        className="flex items-center justify-between h-10 px-2 border-b border-border/50 flex-shrink-0 cursor-grab active:cursor-grabbing"
-        onMouseDown={handleMouseDown}
+        className="flex items-center justify-between h-10 px-2 border-b border-border/50 flex-shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
       >
-        <div className="flex items-center gap-2">
-          {Icon && <Icon className="w-4 h-4 text-primary" />}
-          <span className="text-sm font-medium">{app.name.en}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className="w-4 h-4 text-primary flex-shrink-0" />}
+          <span className="text-sm font-medium truncate">{title}</span>
         </div>
-        <div className="flex items-center gap-1">
-          <button onClick={() => minimizeWindow(props.id)} className="p-1 rounded hover:bg-white/10"><Minimize className="w-4 h-4" /></button>
-          <button onClick={() => maximizeWindow(props.id)} className="p-1 rounded hover:bg-white/10"><Maximize className="w-4 h-4" /></button>
-          <button onClick={() => closeWindow(props.id)} className="p-1 rounded hover:bg-destructive/50"><X className="w-4 h-4" /></button>
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <button type="button" aria-label="Minimize" onClick={() => minimizeWindow(props.id)} className="p-1 rounded hover:bg-white/10"><Minimize className="w-4 h-4" /></button>
+          <button type="button" aria-label="Maximize" onClick={() => maximizeWindow(props.id)} className="p-1 rounded hover:bg-white/10"><Maximize className="w-4 h-4" /></button>
+          <button type="button" aria-label="Close" onClick={() => closeWindow(props.id)} className="p-1 rounded hover:bg-destructive/50"><X className="w-4 h-4" /></button>
         </div>
       </div>
 

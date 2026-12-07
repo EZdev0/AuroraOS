@@ -12,13 +12,13 @@ deleting critical files) to trigger a simulated crash and a recovery flow.
 
 ## Live demo
 
-Once GitHub Pages is enabled for this repository (a one-time manual step, see
-[Deploying to GitHub Pages](#deploying-to-github-pages)), the simulation is
-published at:
+The simulation is published on GitHub Pages:
 
 ```
 https://ezdev0.github.io/AuroraOS/
 ```
+
+Every push to `main` rebuilds and redeploys the site automatically.
 
 ## Features
 
@@ -26,6 +26,8 @@ https://ezdev0.github.io/AuroraOS/
 - First-run setup: language selection and account creation.
 - Login screen with an optional password.
 - Desktop environment with draggable, focusable and maximizable windows.
+  Windows can be dragged by their title bar with a mouse, a finger or a pen.
+- Window titles and desktop icons follow the selected UI language.
 - Desktop icons open with a double-click (mouse), a single tap (touch / pen)
   or the Enter key.
 - Built-in apps: File Explorer, Terminal, Settings, Notepad and more.
@@ -97,13 +99,18 @@ settings. `components/aurora/aurora-os.tsx` reads that state and renders the
 matching screen. User settings and the file system are saved to `localStorage`
 so your session survives a page reload.
 
+Window dragging (`components/aurora/desktop/app-window.tsx`) uses pointer
+events with pointer capture, so the same code path handles mouse, touch and
+pen. The final position is clamped by `moveWindow` in the context so a window
+can never be dragged completely off-screen or under the taskbar.
+
 ## Deploying to GitHub Pages
 
 This repository ships with a GitHub Actions workflow
 (`.github/workflows/deploy.yml`) that builds the static export and deploys it to
 GitHub Pages.
 
-### One-time setup (required)
+### One-time setup (already done for this repository)
 
 GitHub Pages has to be switched on once by a repository admin. The workflow
 cannot do this by itself: the `enablement` option of `actions/configure-pages`
@@ -115,7 +122,8 @@ default `GITHUB_TOKEN`.
 3. Open the **Actions** tab, select **Deploy to GitHub Pages** and click
    **Run workflow** (or push a new commit to `main`).
 
-Until step 2 is done, the workflow fails in the **Configure Pages** step with
+If you fork the repository, repeat these steps in your fork. Until step 2 is
+done, the workflow fails in the **Configure Pages** step with
 `Get Pages site failed ... Not Found` and nothing is published.
 
 ### What the workflow does
@@ -127,8 +135,7 @@ Until step 2 is done, the workflow fails in the **Configure Pages** step with
 The build runs with `NEXT_PUBLIC_BASE_PATH=/AuroraOS` so all assets resolve
 under the project sub-path. The verify step checks that `index.html`,
 `.nojekyll` and `_next/` exist, that asset URLs start with `/AuroraOS/_next/`
-and that the compiled Tailwind CSS contains the theme variables. When the
-deploy job finishes, the site is live at `https://ezdev0.github.io/AuroraOS/`.
+and that the compiled Tailwind CSS contains the theme variables.
 
 ### Why the extra configuration?
 
