@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Instructions for AI coding agents working on AuroraOS.
-Humans should read [README.md](./README.md) first; this file holds the extra
-context an agent needs.
+Instructions for AI coding agents working on AuroraOS. Humans should read
+[README.md](./README.md) first; this file holds the extra context an agent
+needs.
 
 ## Project in one paragraph
 
@@ -10,8 +10,23 @@ AuroraOS is a fictional operating system that runs entirely in the browser.
 There is no backend, no real kernel and nothing is written to the user's
 machine. A single state machine (`osState`) decides which screen is rendered:
 power on, boot, BIOS, install, first-run setup, login, desktop, BSOD, repair,
-recovery, shutdown. The app is exported as a static site and hosted on GitHub
-Pages at <https://ezdev0.github.io/AuroraOS/>.
+recovery and shutdown. The app is exported as a static site and hosted on
+GitHub Pages at <https://ezdev0.github.io/AuroraOS/>.
+
+## Mandatory workflow
+
+1. Read the repository and every Markdown file first (`README.md`,
+   `CHANGELOG.md`, this file, `build_prompt.md` and files under `docs/`).
+2. Check the current branch, open pull requests, recent deploys and GitHub
+   Pages status before editing.
+3. Use Context7 for current framework documentation when touching Next.js,
+   React, Tailwind or Vitest. Use public web research for GitHub Actions and
+   Pages behaviour.
+4. Plan before editing. Work on a branch from `main`, never directly on `main`.
+5. Add or update tests for every fixed bug.
+6. Update English documentation (`README.md`, `CHANGELOG.md`, this file and a
+   dated worklog under `docs/` when the work is non-trivial).
+7. Never merge without the repository owner's explicit approval.
 
 ## Setup commands
 
@@ -21,6 +36,7 @@ npm run dev            # dev server on http://localhost:3000
 npm run build          # production static export into ./out
 npm run lint           # Next.js / ESLint
 npm run typecheck      # tsc --noEmit (currently reports pre-existing errors)
+npm run test:install   # temporary Vitest toolchain, does not edit the lockfile
 npm run test           # Vitest, single run
 npm run test:watch     # Vitest in watch mode
 ```
@@ -29,16 +45,10 @@ npm run test:watch     # Vitest in watch mode
 
 The test dependencies are intentionally **not** listed in `package.json`.
 Adding them without regenerating `package-lock.json` would make `npm ci` fail,
-and the deployment workflow uses `npm ci`.
+and the deployment workflow uses `npm ci`. The current CI installs them with
+`npm run test:install`.
 
-Install them on demand:
-
-```bash
-npm run test:install   # npm install --no-save ... (see package.json)
-npm test
-```
-
-**To make this permanent** (recommended, do it once and commit the lockfile):
+To make this permanent, run locally and commit the changed lockfile:
 
 ```bash
 npm install -D vitest@^2.1.9 @vitejs/plugin-react@^4.3.4 jsdom@^25.0.1 \
@@ -58,138 +68,123 @@ pages/                      Next.js Pages Router entry points
   globals.css               Tailwind layers, CSS variables, custom keyframes
 components/aurora/
   aurora-os.tsx             state machine -> screen switch
-  screens/                  boot, bios, install, setup, login, bsod, ...
+  screens/                  boot, BIOS, install, setup, login, BSOD, repair
   desktop/                  desktop environment, windows, taskbar, icons
-  apps/                     explorer, terminal, settings, notepad, ...
+  apps/                     Explorer, Terminal, Settings, Notepad, utilities
 components/ui/              Radix-based primitives (shadcn style)
 context/aurora-context.tsx  global state, actions, localStorage persistence
 lib/                        types, virtual file system, app registry, helpers
 hooks/                      useIsMobile, useToast
-tests/                      Vitest suite (see below)
+tests/                      Vitest suite and source-text regression guards
+docs/                       dated worklogs and audits
 ```
 
 ## Architecture rules
 
 - **One source of truth.** All OS state lives in `context/aurora-context.tsx`.
   Screens and apps read it through `useAurora()`. Do not add a second store.
-- **The file system is a plain tree** of `File | Folder | Shortcut`
-  (`lib/aurora-types.ts`), seeded by `lib/filesystem.ts`. Never mutate it in
-  place; go through the context actions so persistence stays correct.
+- **The file system is a plain tree** of `File | Folder | Shortcut`, seeded by
+  `lib/filesystem.ts`. Never mutate it in place.
 - **Path helpers in `lib/filesystem-utils.ts` must stay pure.** They must not
-  mutate the array passed to them. This was a real bug (fixed in 0.1.2).
-- **Never hardcode `/Users/User/...`.** The account name is configurable;
-  always build paths from `userSettings.username`. This was a real bug
-  (fixed in 0.1.2).
+  mutate the array passed to them.
+- **Never hardcode `/Users/User/...`.** The account name is configurable; build
+  paths from `userSettings.username`.
 - **Every app in `lib/app-registry.ts`** needs `id`, `name.de`, `name.en`,
   `icon`, `component` and `defaultSize`.
 - **UI text is bilingual.** Screens hold a local `T` object switched on
-  `userSettings.language` (`'de' | 'en'`). App names come from
-  `app.name[userSettings.language]` with `app.name.en` as fallback.
+  `userSettings.language`. App names come from `app.name[userSettings.language]`
+  with `app.name.en` as fallback.
 - **Client-side only.** The app is a static export, so there is no server at
-  runtime: no API routes, no `getServerSideProps`, no runtime `fetch` to an
-  own backend.
+  runtime: no API routes, no `getServerSideProps`, no runtime backend calls.
 
 ## Code style
 
 - TypeScript, strict mode. React 18 function components with hooks.
 - Tailwind utility classes; use `cn()` from `lib/utils.ts` to merge them.
-- `'use client'` belongs on components under `components/` and `context/`.
-  **Not** in `pages/` (Pages Router does not use it).
+- `'use client'` belongs on interactive modules under `components/`, `context/`
+  and `hooks/`. **Not** in `pages/`.
 - Config files are ESM (`.mjs`). Use `import`, never `require()`.
-- Timers: `ReturnType<typeof setTimeout>`, never `NodeJS.Timeout` (browser code).
+- Timers: `ReturnType<typeof setTimeout>` / `ReturnType<typeof setInterval>`,
+  never `NodeJS.Timeout` in browser code.
 - Imports use the `@/` alias, without a file extension.
-- Comments and all documentation in **English**.
+- Comments and all repository documentation are in **English**.
 
-## Common pitfalls in this codebase
+## Common pitfalls guarded by tests
 
-These have all caused real bugs. The suite in `tests/repo/` guards against them.
+These have all caused real bugs. `tests/repo/regression-guards.test.ts` should
+fail if they come back.
 
-1. **Side effects inside a state updater.** React Strict Mode calls updaters
-   twice. Put `setTimeout`, `setOsState` and similar into an effect.
-2. **Timers tracked by array index.** Use named handles and clear every one in
-   the effect cleanup. An index shift once left an interval running forever.
-3. **Counters declared in the render body** (`let n = 0`) reset on every
-   render. Use `useRef`. See "Known issues" below.
-4. **Mouse-only event handlers.** Use pointer events
-   (`onPointerDown` + `setPointerCapture`) so mouse, touch and pen all work.
-5. **Removing a handler during a refactor.** `onTouchEnd` on desktop icons was
-   dropped once and mobile users could no longer open anything.
-6. **Tailwind classes referenced but never defined**
-   (`animate-spin-slow`, `system-instability`). If you use a custom class, add
-   it to `tailwind.config.mjs` or `pages/globals.css`.
+1. Side effects inside a state updater. React Strict Mode calls updaters twice.
+2. Timers tracked by array index. Use named handles and clear every one.
+3. Counters declared in the render body. Use `useRef` when the value must
+   survive a render.
+4. Mouse-only event handlers. Use pointer events and pointer capture.
+5. Removing mobile handlers during refactors.
+6. Tailwind classes referenced but never defined.
+7. Static-export invariants: `.nojekyll`, PostCSS config, exactly one Pages
+   deploy workflow, project base path and unoptimized images.
 
 ## Testing
 
 ```bash
+npm run test:install           # only needed until the test deps are in the lockfile
 npm test                       # everything
 npx vitest run tests/lib       # one directory
 npx vitest run -t "findFile"   # one test by name
 ```
 
-Layout:
-
 | Directory | What it covers |
 | --- | --- |
 | `tests/lib/` | Pure logic: path helpers, virtual file system, app registry, `cn()` |
-| `tests/context/` | `AuroraProvider` behaviour: windows, clamping, state machine |
-| `tests/repo/` | Build and deployment invariants, plus regression guards |
+| `tests/context/` | `AuroraProvider`: windows, clamping, state machine, theme, language |
+| `tests/repo/` | Build/deploy invariants and regression guards |
 
-`tests/repo/` reads source files as text and asserts that a previously fixed
-bug has not come back. These tests are deliberately strict. If one fails,
-read the message before changing the assertion: it usually means a real
-regression, not a stale test.
+When you fix a bug, add a guard in `tests/repo/regression-guards.test.ts` or a
+focused behavioural test in `tests/lib/` / `tests/context/`.
 
-When you fix a bug, **add a guard for it** in `tests/repo/regression-guards.test.ts`.
+There is no browser end-to-end suite yet. Interactions that need a real browser
+(dragging a window with a finger, fullscreen, the full boot/setup/login path,
+BIOS animation and recovery) must be verified manually and stated honestly in
+the PR body.
 
-There is no browser end-to-end suite. Interactions that need a real browser
-(dragging a window with a finger, fullscreen, the BIOS sensor animation) must
-be verified by hand.
+## CI and deployment
 
-## Build and deployment
-
-- `.github/workflows/deploy.yml` builds the static export and deploys to Pages.
-  On pull requests it builds and verifies only; on `main` it also deploys.
-- `.github/workflows/tests.yml` runs `npm test` and `tsc --noEmit`.
+- `.github/workflows/tests.yml` runs Vitest as a blocking job and TypeScript as
+  a reporting-only job. Type-check is non-blocking until the pre-existing type
+  errors are fixed.
+- `.github/workflows/deploy.yml` builds the static export on pull requests and
+  deploys it only from `main`.
 - The build runs with `NEXT_PUBLIC_BASE_PATH=/AuroraOS` so assets resolve under
   the project sub-path.
-- `public/.nojekyll` must exist, otherwise Pages hides the `_next/` directory.
-- `postcss.config.mjs` must exist, otherwise Tailwind is never compiled and the
-  whole UI renders unstyled.
-- GitHub Pages had to be enabled once by hand
-  (**Settings -> Pages -> Source: GitHub Actions**). `actions/configure-pages`
-  cannot do it with the default `GITHUB_TOKEN`.
+- `public/.nojekyll` must exist, otherwise Pages hides `_next/`.
+- `postcss.config.mjs` must exist, otherwise Tailwind is never compiled.
+- GitHub Pages must be enabled once by an admin: **Settings -> Pages -> Source:
+  GitHub Actions**. `actions/configure-pages` cannot do it with `GITHUB_TOKEN`.
 
 ## Pull request instructions
 
-- **Branch from `main`. Never commit directly to `main`. Never merge without
-  the repository owner's approval.**
-- Title format: `<area>: <imperative summary>`, for example
-  `desktop: open icons with a single tap on touch devices`.
-- **Everything written into the repository is in English**: code, comments,
-  commit messages, PR titles and descriptions, README, CHANGELOG, AGENTS.md
-  and any prompt written for another AI.
-- Every PR updates `CHANGELOG.md` under `## [Unreleased]`, using the
-  Keep a Changelog sections (`Added`, `Changed`, `Fixed`, `Removed`).
+- Branch from `main`. Never commit directly to `main`. Never merge without the
+  repository owner's approval.
+- Title format: `<area>: <imperative summary>`.
+- Everything written into the repository is in English: code, comments, commit
+  messages, PR titles/descriptions, README, CHANGELOG, AGENTS.md and prompts.
+- Every PR updates `CHANGELOG.md` under `## [Unreleased]`.
 - The PR body states what was verified automatically and what was not. Do not
   claim a browser test that was not run.
-- Both workflows must be green before asking for a review.
+- Both workflows should be green before asking for review. If a check is
+  intentionally non-blocking, explain why.
 
-## Known issues (not fixed yet)
+## Known issues
 
-- `components/aurora/screens/cloud-repair-screen.tsx` declares
-  `let packetCounter = 0;` in the render body. It resets on every render, so
-  packet elements can receive duplicate React keys. Move it to a `useRef`,
-  the way `update-screen.tsx` already does.
-- `components/aurora/screens/terminal.tsx` only knows `help`, `clear` and
-  `exit`; `allowExtraCommands` in `DeveloperSettings` is never read.
+- `components/aurora/apps/terminal.tsx` only knows `help`, `clear` and `exit`;
+  `allowExtraCommands` in `DeveloperSettings` is never read.
 - Windows can be dragged but not resized; `defaultSize` is final.
 - `next@14.1.0` has published security advisories (issue #3). The static export
-  has no server, so server-side advisories do not apply to the deployed site,
-  but the dev server is affected. Upgrade is planned separately.
+  has no server, but the dev server is affected. Upgrade separately.
 - 38 outdated dependencies (issue #4).
-- `firebase`, `date-fns` and `recharts` are declared in `package.json` but
-  never imported.
+- `firebase`, `date-fns` and `recharts` are declared but never imported.
 - `build_prompt.md` (~500 KB) and `target_tech_spec.pdf` (~2.8 MB) are committed
   to the repository root.
 - `npm run typecheck` currently reports pre-existing errors, which is why
-  `next.config.mjs` sets `typescript.ignoreBuildErrors`. Do not add new ones.
+  `next.config.mjs` sets `typescript.ignoreBuildErrors`.
+- No Playwright / browser end-to-end suite yet.
